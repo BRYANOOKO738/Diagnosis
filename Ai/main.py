@@ -1,40 +1,40 @@
-# main.py
 from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastai.vision.all import *
+from transformers import pipeline
+from PIL import Image
 import io
 
 app = FastAPI()
 
-# Enable CORS so your React frontend can communicate with this API
+# Allow your React app to talk to this API
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # In production, restrict this to your Vercel URL
+    allow_origins=["*"], 
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Load the trained model
-try:
-    learn_inf = load_learner('pneumonia_model.pkl')
-    print("Model loaded successfully.")
-except Exception as e:
-    print(f"Error loading model. Ensure 'pneumonia_model.pkl' is in the directory. Error: {e}")
+print("Fetching pre-trained Medical AI... (Takes ~60 seconds on startup)")
+classifier = pipeline("image-classification", model="nickmuchi/vit-finetuned-chest-xray-pneumonia")
+print("✅ AI is ready!")
 
 @app.post("/predict")
 async def predict_xray(file: UploadFile = File(...)):
-    # Read the image sent from the frontend
+    # Read image
     contents = await file.read()
-    img = PILImage.create(io.BytesIO(contents))
+    image = Image.open(io.BytesIO(contents)).convert("RGB")
     
-    # Run the prediction
-    pred_class, pred_idx, probabilities = learn_inf.predict(img)
-    confidence = probabilities[pred_idx].item() * 100
+    # Run Prediction
+    results = classifier(image)
+    top_prediction = results
     
-    # Return the diagnosis and confidence level as JSON
+    # Format Results
+    diagnosis = str(top_prediction['label']).upper()
+    confidence = top_prediction['score'] * 100
+    
     return {
-        "diagnosis": pred_class.upper(),
+        "diagnosis": diagnosis,
         "confidence": round(confidence, 2),
         "warning": "Low confidence. Manual review strongly recommended." if confidence < 75.0 else None
     }

@@ -1,0 +1,8 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+transformers
+torch
+torchvision
+Pillow
+fastapi
+uvicorn
+python-multipart
